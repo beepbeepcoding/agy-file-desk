@@ -1,0 +1,13 @@
+{
+  "name": "agy-file-desk",
+  "displayName": "AGY 文件预览工作台",
+  "description": "面向 Antigravity 的跨平台文件预览与桌面联动工作台（基于 jinxingtaire/finder-explorer 二次开发增强）：支持消息流内嵌文件卡片、Word (.docx)/Excel (.xlsx/.xls)/PPT (.pptx) 右侧面板原生预览与缩放/宽表横向滚动，以及类 Codex 左键预览与完整右键菜单（打开方式、另存为、复制路径/内容、资源管理器定位）。",
+  "version": "2.0.0",
+  "repository": "https://github.com/beepbeepcoding/agy-file-desk",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "用文件卡片展示当前工作区的所有文件",
+    "打开 AGY 文件工作台，浏览最近生成的产出文件",
+    "把刚生成的 Word/Excel/PPT 文档用文件卡片展示出来"
+  ]
+}

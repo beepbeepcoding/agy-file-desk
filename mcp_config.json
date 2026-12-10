@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "desk": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/server/index.mjs",
+        "--data_dir=${PLUGIN_DATA}"
+      ],
+      "tools": {
+        "show_files_inline": {
+          "eager": true
+        },
+        "open_finder_browser": {
+          "eager": true
+        },
+        "reveal_in_finder": {
+          "eager": true
+        }
+      }
+    }
+  }
+}
