@@ -9,12 +9,6 @@
       "tools": {
         "show_files_inline": {
           "eager": true
-        },
-        "open_finder_browser": {
-          "eager": true
-        },
-        "reveal_in_finder": {
-          "eager": true
         }
       }
     }

@@ -43,8 +43,9 @@
   * Excel 与 PPT 点击 **`适合窗口`** 会自动按面板可用宽高计算最佳缩放比例，尽可能完整展示全部页面信息。
 * *(注：旧版 Office 97-2003 二进制 `.doc` / `.ppt` 会在右侧给出友好提示，可通过右键“打开方式 › Default app”调用本地 Office/WPS 打开。)*
 
-#### 3. 新增类 Codex 左键预览 + 完整右键菜单与子菜单（全部为真实后端功能）
+#### 3. 新增紧凑文件胶囊条 + 类 Codex 左键预览与完整右键菜单（全部为真实后端功能）
 在消息流内嵌文件卡片（`dist/inline.html`）和侧边栏文件浏览器（`dist/app.html`）中提供一致体验：
+* **默认紧凑胶囊条（支持一键展开列表）**：传入文件路径时默认渲染为单行紧凑蓝色文件胶囊条（仅占约 1 行高度），支持一键在“胶囊视图 / 完整列表”间切换；后端自动去重并过滤 `http/https` 网页链接与本地不存在的路径。
 * **左键单击文件**：通过 Antigravity 扩展协议 `com.google.antigravity/toggle-aux-pane` 直接在对话右侧面板打开预览（普通文件走内置预览器，Office 文件自动走本插件预览器）。
 * **右键单击文件**：弹出带悬停深色高亮反馈的完整菜单及 **`打开方式 › Default app / File Explorer`** 子菜单，支持点击卡片内外任意空白处、滚动或按 `Esc` 自动收起：
 
@@ -59,8 +60,10 @@
 | **复制文件内容** | 新增 `copy_file_content` 工具：纯文本/代码复制原文；**`.docx`/`.xlsx`/`.pptx` 自动提取正文/表格/幻灯片文本**写入剪贴板；图片复制图像对象；其他二进制复制文件对象（可直接 `Ctrl+V` 粘贴） |
 | **在资源管理器中打开** | 弹出资源管理器并高亮选中该文件 |
 
-#### 4. MCP 工具即时预加载（Eager Loading）
-* 在 `mcp_config.json` 中为 `show_files_inline`、`open_finder_browser`、`reveal_in_finder` 开启 `"eager": true`，安装启用后在新会话中立即可直接调用。
+#### 4. 低 Token 消耗优化（v2.1.0）
+* **所有界面交互 0 Token**：Office 右侧预览、缩放、横向滚动、右键菜单（打开/另存为/复制路径与内容/资源管理器定位）以及侧边栏文件浏览器均纯本地运行，不经过大模型。
+* **按需懒加载 + 极简 Schema**：仅保留 `show_files_inline` 为精简 `"eager": true`，其余工具默认懒加载（8 个 UI 专用后端工具设为 `visibility: ["app"]`，对模型完全隐藏）；工具返回历史文本压缩为极简状态（如 `OK (3)`）。
+* **低频精准触发规则**：全局 `rules/AGENTS.md` 压缩至 ~220 字符，仅在生成最终交付文档（`.docx`/`.xlsx`/`.pptx`/`.pdf`/报告）或用户明确要求时出卡，常规问答与代码读写不触发多余往返，每轮常驻开销降低 72% 以上。
 
 ---
 
@@ -123,8 +126,9 @@ Registers Antigravity's official MCP Apps **`file` entrypoint** (`preview_office
   * Smart **Fit to Window** calculates the ideal zoom ratio for Excel wide tables and PPT slides without covering document content.
 * *(Note: Legacy Office 97–2003 binary `.doc` / `.ppt` files display a clear guidance message and can be opened directly in local Office/WPS via `Open With › Default app`.)*
 
-#### 3. Codex-Style Left-Click Preview & Full Right-Click Context Menu (100% Real Backend Actions)
+#### 3. Compact Inline Pill Bar + Codex-Style Left-Click Preview & Full Right-Click Menu (100% Real Backend Actions)
 Available in both the inline chat file card (`dist/inline.html`) and sidebar/global browser (`dist/app.html`):
+* **Compact Pill Bar by default (toggleable to full list)**: Renders mentioned local files as a sleek single-row pill strip with a 1-click toggle between compact pills and detailed list view; automatically deduplicates and filters out `http/https` web URLs and non-existent paths.
 * **Left-click any file**: Opens directly in Antigravity's right side panel via `com.google.antigravity/toggle-aux-pane` (built-in viewer for code/Markdown/PDF/images, and this plugin's Office viewer for `.docx`/`.xlsx`/`.pptx`).
 * **Right-click any file**: Opens a hover-highlighted context menu with an **`Open With (打开方式) › Default app / File Explorer`** submenu; automatically dismisses on clicking blank space (inside or outside the iframe), scrolling, or pressing `Esc`:
 
@@ -139,8 +143,10 @@ Available in both the inline chat file card (`dist/inline.html`) and sidebar/glo
 | **Copy File Content (`复制文件内容`)** | New `copy_file_content` tool: copies UTF-8 text for code/text files; **extracts readable text/tables/slides from `.docx` / `.xlsx` / `.pptx`**; copies image bitmaps for images; copies file drop-lists for other binaries (`Ctrl+V` ready) |
 | **Reveal in Explorer (`在资源管理器中打开`)** | Opens Windows Explorer / macOS Finder and highlights the file |
 
-#### 4. Eager MCP Tool Loading
-* Enables `"eager": true` in `mcp_config.json` for `show_files_inline`, `open_finder_browser`, and `reveal_in_finder` so tools are immediately available in new conversations without extra schema lookup turns.
+#### 4. Low-Token Optimization (`v2.1.0`)
+* **0 Tokens for all UI interactions**: Office side-pane preview, zoom, wide-sheet horizontal scrolling, all right-click menu actions (Open, Save As, Copy Path/Content, Reveal in Explorer), and the sidebar browser run 100% locally without invoking the LLM.
+* **Minimal Eager + Lazy Loading**: Only `show_files_inline` uses a compact `"eager": true` schema; `open_finder_browser` and `reveal_in_finder` use lazy loading, and all 8 UI-only backend tools stay hidden via `visibility: ["app"]`; tool response text stored in history is minimized (e.g. `OK (3)`).
+* **Deliverables-only Global Rule**: Compact `rules/AGENTS.md` (~220 chars) triggers cards only for final deliverables (`.docx`/`.xlsx`/`.pptx`/`.pdf`/reports) or explicit user requests — eliminating extra LLM round-trips during routine Q&A and coding while cutting per-turn fixed prompt overhead by >72%.
 
 ---
 

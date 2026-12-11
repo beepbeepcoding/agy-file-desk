@@ -18,7 +18,7 @@ const APP_URI = 'ui://agy-file-desk/app.html';
 const INLINE_URI = 'ui://agy-file-desk/inline.html';
 const OFFICE_URI = 'ui://agy-file-desk/office-viewer.html';
 const APP_MIME_TYPE = 'text/html;profile=mcp-app';
-const SERVER_INFO = { name: 'agy-file-desk', version: '2.0.0' };
+const SERVER_INFO = { name: 'agy-file-desk', version: '2.1.0' };
 
 function parseArgs(argv) {
   let dataDir = null;
@@ -418,9 +418,15 @@ function buildInlineItems(args = {}) {
   const rawPaths = Array.isArray(args.paths) ? args.paths.filter((p) => typeof p === 'string' && p.trim()) : [];
   if (rawPaths.length > 0) {
     const items = [];
+    const seen = new Set();
     for (const raw of rawPaths.slice(0, 50)) {
-      const resolved = expandPath(raw);
+      const trimmed = raw.trim();
+      if (/^(https?|mailto|ftp|tel):/i.test(trimmed)) continue;
+      const resolved = expandPath(trimmed);
       if (!resolved) continue;
+      const dedupeKey = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
       let exists = false;
       let isDirectory = false;
       let isSymlink = false;
@@ -445,6 +451,7 @@ function buildInlineItems(args = {}) {
       } catch {
         exists = false;
       }
+      if (!exists) continue;
       items.push({
         name: path.basename(resolved) || resolved,
         path: resolved,
@@ -459,8 +466,9 @@ function buildInlineItems(args = {}) {
       });
     }
     return {
-      title: args.title || '产出文件列表',
+      title: args.title || '本地文件',
       sourceDir: items[0]?.parentDir || null,
+      compact: true,
       items,
     };
   }
@@ -476,6 +484,7 @@ function buildInlineItems(args = {}) {
     return {
       title: args.title || `目录：${path.basename(listing.currentPath) || listing.currentPath}`,
       sourceDir: listing.currentPath,
+      compact: false,
       items: listing.entries.map((e) => ({
         ...e,
         parentDir: listing.currentPath,
@@ -508,20 +517,12 @@ const TOOLS = [
   {
     name: 'open_finder_browser',
     title: 'AGY 文件工作台',
-    description:
-      '打开 AGY 文件工作台浏览器面板（侧边栏或全局视图），浏览当前工作区与反重力产出目录，支持左键右侧预览（含 Word/Excel/PPT）与右键打开/定位/另存为。',
+    description: '打开侧边栏文件浏览器面板。',
     inputSchema: {
       type: 'object',
       properties: {
-        path: {
-          type: 'string',
-          description: '可选：初始浏览的目录或文件路径',
-        },
-        mode: {
-          type: 'string',
-          enum: ['directory', 'artifacts'],
-          description: '可选：初始视图模式（directory 目录浏览，artifacts 最近反重力产出）',
-        },
+        path: { type: 'string', description: '初始目录或文件路径' },
+        mode: { type: 'string', enum: ['directory', 'artifacts'] },
       },
     },
     _meta: {
@@ -539,24 +540,17 @@ const TOOLS = [
   {
     name: 'show_files_inline',
     title: '消息内嵌文件卡片',
-    description:
-      '直接在对话消息列表内渲染可交互的文件列表卡片，用户在聊天中点击或双击任意文件即可弹出 Windows 资源管理器（explorer /select）或 macOS 访达（open -R）并高亮选中该文件。',
+    description: '在消息流渲染本地文件胶囊卡片（左键右侧预览，右键打开/定位/另存为）。',
     inputSchema: {
       type: 'object',
       properties: {
         paths: {
           type: 'array',
           items: { type: 'string' },
-          description: '要在消息卡片中展示的文件或目录绝对路径列表',
+          description: '本地文件绝对路径列表',
         },
-        directory: {
-          type: 'string',
-          description: '可选：未传 paths 时列出指定目录下的文件',
-        },
-        title: {
-          type: 'string',
-          description: '可选：卡片标题，例如“已生成文件”',
-        },
+        directory: { type: 'string', description: '未传 paths 时列出该目录' },
+        title: { type: 'string', description: '简短标题' },
       },
     },
     _meta: {
@@ -605,14 +599,11 @@ const TOOLS = [
   {
     name: 'reveal_in_finder',
     title: '在文件夹中定位显示',
-    description: '调用 Windows 资源管理器（explorer /select）或 macOS 访达（open -R）打开所在文件夹并高亮选中指定文件或目录。',
+    description: '在系统资源管理器/访达中定位并选中文件。',
     inputSchema: {
       type: 'object',
       properties: {
-        path: {
-          type: 'string',
-          description: '要在访达中定位显示的文件或目录绝对路径',
-        },
+        path: { type: 'string', description: '文件或目录绝对路径' },
       },
       required: ['path'],
     },
@@ -1092,7 +1083,7 @@ async function handleToolCall(name, args = {}) {
       content: [
         {
           type: 'text',
-          text: `已在消息中展示 ${inlineData.items.length} 个文件（${inlineData.title}），双击任意文件即可在访达中定位显示。`,
+          text: `OK (${inlineData.items.length})`,
         },
       ],
       structuredContent: inlineData,
@@ -1118,7 +1109,7 @@ async function handleToolCall(name, args = {}) {
       content: [
         {
           type: 'text',
-          text: `已打开 Finder 浏览器，当前目录：${listing.currentPath}（共 ${listing.totalCount} 项）。在面板中双击任意文件即可在访达中弹出并定位。`,
+          text: `OK: ${listing.currentPath} (${listing.totalCount})`,
         },
       ],
       structuredContent: {
@@ -1187,7 +1178,7 @@ async function handleToolCall(name, args = {}) {
     }
     await revealPathInOS(targetPath);
     return {
-      content: [{ type: 'text', text: `已在文件管理器中定位显示：${targetPath}` }],
+      content: [{ type: 'text', text: `OK: ${targetPath}` }],
       structuredContent: { ok: true, path: targetPath, action: 'reveal' },
     };
   }

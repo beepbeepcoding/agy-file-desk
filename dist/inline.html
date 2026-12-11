@@ -57,6 +57,112 @@
       background: var(--bg-primary);
     }
 
+    .card.is-compact .header {
+      display: none;
+    }
+
+    .compact-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      background: var(--bg-primary);
+    }
+
+    .card.is-compact .compact-bar {
+      display: flex;
+    }
+
+    .card.is-compact .list {
+      display: none;
+    }
+
+    .chips-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .compact-label {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      white-space: nowrap;
+      user-select: none;
+      margin-right: 2px;
+    }
+
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 240px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      background: var(--bg-info);
+      color: var(--text-info);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .file-chip:hover {
+      border-color: var(--ring-primary);
+      filter: brightness(0.96);
+    }
+
+    html[data-theme="dark"] .file-chip {
+      border-color: rgba(96, 165, 250, 0.28);
+    }
+
+    html[data-theme="dark"] .file-chip:hover {
+      filter: brightness(1.12);
+    }
+
+    .file-chip.selected {
+      border-color: var(--ring-primary);
+      box-shadow: 0 0 0 1px var(--ring-primary);
+    }
+
+    .file-chip.flash {
+      animation: flashOk 0.75s ease;
+    }
+
+    .file-chip-icon {
+      font-size: 12.5px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .file-chip-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mode-toggle-btn {
+      border: 1px solid var(--border-primary);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mode-toggle-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--ring-primary);
+    }
+
     .header {
       display: flex;
       align-items: center;
@@ -355,8 +461,13 @@
         <span class="hint-badge">左键右侧预览 · 右键更多操作</span>
       </div>
       <div class="header-actions">
+        <button class="hdr-btn" id="btn-to-compact" type="button" title="切换为紧凑胶囊条">胶囊视图</button>
         <button class="hdr-btn" id="btn-open-dir" type="button" style="display:none;">打开所在目录</button>
       </div>
+    </div>
+    <div class="compact-bar" id="compact-bar">
+      <div class="chips-wrap" id="chips-wrap"></div>
+      <button class="mode-toggle-btn" id="btn-to-list" type="button" title="展开为完整列表">列表</button>
     </div>
     <div class="list" id="list">
       <div class="empty">正在加载文件列表...</div>
@@ -369,10 +480,11 @@
   <script>
     (function () {
       const state = {
-        title: '产出文件列表',
+        title: '本地文件',
         sourceDir: null,
         items: [],
         selectedPath: null,
+        compact: true,
         receivedInitial: false,
       };
 
@@ -431,6 +543,9 @@
 
       const elTitle = document.getElementById('title');
       const elBtnDir = document.getElementById('btn-open-dir');
+      const elBtnToCompact = document.getElementById('btn-to-compact');
+      const elBtnToList = document.getElementById('btn-to-list');
+      const elChipsWrap = document.getElementById('chips-wrap');
       const elList = document.getElementById('list');
       const elStatus = document.getElementById('status-bar');
       const elCard = document.getElementById('card');
@@ -766,7 +881,7 @@
 
       document.addEventListener('contextmenu', (e) => {
         if (elCtxMenu.classList.contains('open') && !isInsideCtx(e.target)) {
-          if (!e.target || !e.target.closest || !e.target.closest('.row')) {
+          if (!e.target || !e.target.closest || !e.target.closest('.row, .file-chip')) {
             e.preventDefault();
             closeContextMenu();
           }
@@ -836,7 +951,8 @@
       }
 
       function reportSize() {
-        const h = Math.min(800, Math.max(96, elCard.scrollHeight, ctxMinHeight));
+        const minH = state.compact ? 44 : 88;
+        const h = Math.min(800, Math.max(minH, elCard.scrollHeight, ctxMinHeight));
         postToHost({
           jsonrpc: '2.0',
           method: 'ui/notifications/size-changed',
@@ -847,10 +963,75 @@
         });
       }
 
+      function renderCompact() {
+        elChipsWrap.innerHTML = '';
+        const lbl = document.createElement('span');
+        lbl.className = 'compact-label';
+        lbl.textContent = '📎 ' + (state.title || '本地文件') + '：';
+        lbl.title = '左键点击右侧预览 · 右键点击打开完整操作菜单';
+        elChipsWrap.appendChild(lbl);
+
+        if (!state.items || state.items.length === 0) {
+          const empty = document.createElement('span');
+          empty.className = 'compact-label';
+          empty.textContent = '暂无本地文件';
+          elChipsWrap.appendChild(empty);
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const item of state.items) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'file-chip' + (state.selectedPath === item.path ? ' selected' : '');
+          chip.title = item.isDirectory
+            ? `${item.path}\n左键打开目录 · 右键打开菜单`
+            : `${item.path}\n左键在右侧面板预览 · 右键打开菜单（打开方式 / 另存为 / 复制路径 / 复制内容 / 资源管理器）`;
+
+          const icon = document.createElement('span');
+          icon.className = 'file-chip-icon';
+          icon.textContent = getIcon(item);
+          chip.appendChild(icon);
+
+          const name = document.createElement('span');
+          name.className = 'file-chip-name';
+          name.textContent = item.name;
+          chip.appendChild(name);
+
+          chip.addEventListener('click', () => {
+            state.selectedPath = item.path;
+            for (const c of elChipsWrap.querySelectorAll('.file-chip.selected')) {
+              c.classList.remove('selected');
+            }
+            chip.classList.add('selected');
+            previewInSidePane(item, chip);
+          });
+
+          chip.addEventListener('contextmenu', (e) => {
+            state.selectedPath = item.path;
+            for (const c of elChipsWrap.querySelectorAll('.file-chip.selected')) {
+              c.classList.remove('selected');
+            }
+            chip.classList.add('selected');
+            openContextMenu(e, item, chip);
+          });
+
+          frag.appendChild(chip);
+        }
+        elChipsWrap.appendChild(frag);
+      }
+
       function render() {
+        elCard.classList.toggle('is-compact', Boolean(state.compact));
         elTitle.textContent = state.title || '产出文件列表';
         elBtnDir.style.display = state.sourceDir ? 'inline-block' : 'none';
         elList.innerHTML = '';
+
+        if (state.compact) {
+          renderCompact();
+          reportSize();
+          return;
+        }
 
         if (!state.items || state.items.length === 0) {
           const empty = document.createElement('div');
@@ -974,6 +1155,18 @@
         if (state.sourceDir) reveal(state.sourceDir);
       });
 
+      elBtnToList.addEventListener('click', () => {
+        closeContextMenu();
+        state.compact = false;
+        render();
+      });
+
+      elBtnToCompact.addEventListener('click', () => {
+        closeContextMenu();
+        state.compact = true;
+        render();
+      });
+
       window.addEventListener('message', (event) => {
         const msg = event.data;
         if (!msg || typeof msg !== 'object') return;
@@ -1003,8 +1196,9 @@
           state.receivedInitial = true;
           const sc = msg.params && msg.params.structuredContent;
           if (sc && typeof sc === 'object') {
-            state.title = sc.title || '产出文件列表';
+            state.title = sc.title || '本地文件';
             state.sourceDir = sc.sourceDir || null;
+            state.compact = typeof sc.compact === 'boolean' ? sc.compact : true;
             state.items = Array.isArray(sc.items) ? sc.items : [];
             render();
           }
@@ -1019,7 +1213,7 @@
         try {
           const initRes = await sendRequest('ui/initialize', {
             protocolVersion: '2026-01-26',
-            appInfo: { name: 'AGY File Desk Inline Card', version: '2.0.0' },
+            appInfo: { name: 'AGY File Desk Inline Card', version: '2.1.0' },
             appCapabilities: {},
           });
           if (initRes && initRes.hostContext) applyHostContext(initRes.hostContext);
